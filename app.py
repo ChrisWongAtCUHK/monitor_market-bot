@@ -13,8 +13,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 # 設定區域
 HF_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
 HF_MODEL_URL = "https://huggingface.co"
-TG_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-TG_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+TG_BOT_TOKEN = os.getenv("TG_BOT_TOKEN", "").strip()
+TG_CHAT_ID = os.getenv("TG_CHAT_ID", "").strip()
 SPACE_URL = os.getenv("SPACE_URL", "").strip()
 
 
