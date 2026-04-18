@@ -89,7 +89,8 @@ def send_telegram(message):
 # 執行監控邏輯
 def monitor_market():
     print("--- [階段 1] 準備獲取股價 ---", flush=True)
-    stocks = ["0700.HK", "9988.HK", "3690.HK"]  # 騰訊、阿里、美團
+    # stocks = ["0700.HK", "9988.HK", "3690.HK"]  # 騰訊、阿里、美團
+    stocks = ["2800.HK"]  # 盈富基金
 
     try:
         print("--- [階段 2] 請求 股價 內容 ---", flush=True)
