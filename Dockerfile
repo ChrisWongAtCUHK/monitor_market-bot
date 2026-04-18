@@ -16,6 +16,7 @@ WORKDIR /app
 # 先複製 requirements.txt 以利用 Docker 層緩存
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install yfinance requests
 
 # 複製其餘代碼
 COPY . .

@@ -6,8 +6,16 @@ import html
 import threading
 import json
 import xml.etree.ElementTree as ET
+import yfinance as yf  # Import "yfinance" could not be resolved
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from huggingface_hub import InferenceClient
+
+
+# 設定區域
+HF_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
+HF_MODEL_URL = "https://huggingface.co"
+TG_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TG_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+SPACE_URL = os.getenv("SPACE_URL", "").strip()
 
 
 # --- 1. Web 伺服器邏輯 ---
@@ -37,9 +45,8 @@ class HealthCheckHandler(BaseHTTPRequestHandler):
             self.end_headers()
 
     def answer_callback(self, callback_id, text):
-        token = os.getenv("TELEGRAM_TOKEN", "").strip()
         # 修正網址：加上 api.
-        url = f"https://api.telegram.org/bot{token}/answerCallbackQuery"
+        url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/answerCallbackQuery"
         requests.post(
             url, json={"callback_query_id": callback_id, "text": text}, timeout=10
         )
@@ -51,26 +58,25 @@ def run_health_server():
     server.serve_forever()
 
 
+def get_hk_stock_price(stock_code):
+    """獲取港股即時價格 (例如: 0700.HK)"""
+    stock = yf.Ticker(stock_code)
+    data = stock.history(period="1d")
+    if not data.empty:
+        price = data["Close"].iloc[-1]
+        change = ((price - data["Open"].iloc[-1]) / data["Open"].iloc[-1]) * 100
+        return price, change
+    return None, None
+
+
 # --- 2. 機器人核心邏輯 ---
 def send_telegram(message):
-    token = os.getenv("TELEGRAM_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-
-    keyboard = {
-        "inline_keyboard": [
-            [
-                {"text": "🔄 立即更新", "callback_data": "refresh_news"},
-                {"text": "🌐 開啟 Hacker News", "url": "https://news.ycombinator.com"},
-            ]
-        ]
-    }
+    url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
 
     payload = {
-        "chat_id": chat_id,
+        "chat_id": TG_CHAT_ID,
         "text": message,
         "parse_mode": "HTML",
-        "reply_markup": json.dumps(keyboard),
     }
 
     try:
@@ -80,65 +86,35 @@ def send_telegram(message):
         print(f"❌ 通訊失敗: {e}", flush=True)
 
 
-def run_tech_daily():
-    print("--- [階段 1] 準備獲取新聞 ---", flush=True)
-    hf_token = os.getenv("HF_TOKEN")
-    client = InferenceClient(model="Qwen/Qwen2.5-7B-Instruct", token=hf_token)
-
-    titles = []
-    rss_url = "https://news.ycombinator.com/rss"
+# 執行監控邏輯
+def monitor_market():
+    print("--- [階段 1] 準備獲取股價 ---", flush=True)
+    stocks = ["0700.HK", "9988.HK", "3690.HK"]  # 騰訊、阿里、美團
 
     try:
-        print("--- [階段 2] 請求 RSS 內容 ---", flush=True)
-        headers = {"User-Agent": "Mozilla/5.0"}
-        r = requests.get(rss_url, headers=headers, timeout=20)
-        r.raise_for_status()
-
-        root = ET.fromstring(r.text)
-        for item in root.findall(".//item")[:15]:
-            title_text = item.find("title").text
-            link_text = item.find("link").text
-            titles.append(f"- {title_text} ({link_text})")
-        print(f"✅ 成功獲取 {len(titles)} 條新聞", flush=True)
+        print("--- [階段 2] 請求 股價 內容 ---", flush=True)
+        for code in stocks:
+            price, change = get_hk_stock_price(code)
+            if price:
+                # 如果漲跌幅超過 2% 則發送通知
+                if abs(change) >= 2.0:
+                    alert_msg = (
+                        f"🚨 股價預警: {code}\n現價: ${price:.2f}\n變動: {change:.2f}%"
+                    )
+                    send_telegram(alert_msg)
     except Exception as e:
-        print(f"❌ 獲取 RSS 失敗: {e}", flush=True)
+        print(f"❌ 獲取 股價 失敗: {e}", flush=True)
         return
-
-    if not titles:
-        return
-
-    news_list = "\n".join(titles)
-    ai_prompt = f"請挑選 3 條最值得關注的新聞並用繁體中文總結：\n{news_list}"
-
-    try:
-        ai_completion = client.chat_completion(
-            messages=[{"role": "user", "content": ai_prompt}], max_tokens=500
-        )
-        # 修正存取邏輯
-        if isinstance(ai_completion, list):
-            content = ai_completion[0].get("message", {}).get("content", "")
-        else:
-            content = ai_completion.choices[0].message.content
-
-        safe_content = html.escape(content)
-        final_msg = f"📰 <b>OpenClaw 科技日報</b>\n\n{safe_content}"
-        send_telegram(final_msg)
-        print("✅ 任務執行成功！", flush=True)
-    except Exception as e:
-        print(f"❌ AI 處理失敗: {e}", flush=True)
 
 
 # --- 3. 入口點 ---
 if __name__ == "__main__":
     print("===== 🚀 程式已進入入口點 =====", flush=True)
 
-    token = os.getenv("TELEGRAM_TOKEN", "").strip()
-    space_url = "https://chriswongatcuhk-openclaw-bot.hf.space"
-
     # 修正網址：加上 api.
     try:
         requests.get(
-            f"https://api.telegram.org/bot{token}/setWebhook?url={space_url}",
+            f"https://api.telegram.org/bot{TG_BOT_TOKEN}/setWebhook?url={SPACE_URL}",
             timeout=10,
         )
         print("📡 Webhook 註冊指令已發送", flush=True)
@@ -155,9 +131,9 @@ if __name__ == "__main__":
     while True:
         print(f"--- 📅 任務開始時間: {time.ctime()} ---", flush=True)
         try:
-            run_tech_daily()
+            monitor_market()
         except Exception as e:
             print(f"❌ 執行異常: {e}", flush=True)
 
-        print("😴 進入等待（8 小時）...", flush=True)
-        time.sleep(28800)
+        print("😴 進入等待（30 分鐘）...", flush=True)
+        time.sleep(1800)
