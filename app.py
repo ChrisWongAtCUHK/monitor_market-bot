@@ -97,12 +97,10 @@ def monitor_market():
         for code in stocks:
             price, change = get_hk_stock_price(code)
             if price:
-                # 如果漲跌幅超過 2% 則發送通知
-                if abs(change) >= 2.0:
-                    alert_msg = (
-                        f"🚨 股價預警: {code}\n現價: ${price:.2f}\n變動: {change:.2f}%"
-                    )
-                    send_telegram(alert_msg)
+                alert_msg = (
+                    f"🚨 股價預警: {code}\n現價: ${price:.2f}\n變動: {change:.2f}%"
+                )
+                send_telegram(alert_msg)
     except Exception as e:
         print(f"❌ 獲取 股價 失敗: {e}", flush=True)
         return
@@ -111,7 +109,6 @@ def monitor_market():
 # --- 3. 入口點 ---
 if __name__ == "__main__":
     print("===== 🚀 程式已進入入口點 =====", flush=True)
-    send_telegram("setWebhook")
     # 修正網址：加上 api.
     try:
         requests.get(
@@ -122,7 +119,6 @@ if __name__ == "__main__":
     except:
         pass
 
-    send_telegram("threading.Thread")
     threading.Thread(target=run_health_server, daemon=True).start()
 
     try:
