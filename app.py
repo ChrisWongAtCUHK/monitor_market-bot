@@ -111,7 +111,7 @@ def monitor_market():
 # --- 3. 入口點 ---
 if __name__ == "__main__":
     print("===== 🚀 程式已進入入口點 =====", flush=True)
-
+    send_telegram("setWebhook")
     # 修正網址：加上 api.
     try:
         requests.get(
@@ -122,6 +122,7 @@ if __name__ == "__main__":
     except:
         pass
 
+    send_telegram("threading.Thread")
     threading.Thread(target=run_health_server, daemon=True).start()
 
     try:
